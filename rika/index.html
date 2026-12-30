@@ -70,6 +70,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .qb{position:absolute;transform:translateY(-50%);z-index:2;border:2px solid #fff;border-radius:999px;
   background:#1f5fd1;color:#fff;font-family:var(--body);font-weight:700;font-size:clamp(11px,1.9cqw,16px);
   padding:.2em .6em;line-height:1.3;box-shadow:0 1px 3px rgba(0,0,0,.3);white-space:nowrap}
+.ck{position:absolute;z-index:3;left:1.4%;width:4.48%;aspect-ratio:1;transform:translateY(-50%);padding:0;
+  border:3.5px solid #c0392b;border-radius:7px;background:rgba(255,255,255,.9);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.ck svg{position:absolute;left:-10%;top:-55%;width:150%;height:150%;overflow:visible;pointer-events:none}
+.ck.inl{position:relative;left:auto;width:42px;flex:0 0 42px;transform:none;margin:4px 4px 0 0}
+.ck .mr{left:8%;top:8%;width:84%;height:84%}
+.ck svg{display:none}
+.ck[data-v="1"] .ok,.ck[data-v="2"] .mr{display:block}
+.ck[data-v="1"]{background:#fff3f0}
+.ck[data-v="2"]{border-color:#1f5fd1;background:#eef4ff}
 .qb.skip{background:#8a8f8c}
 .qb .hard{font-size:.75em;background:#1e9a4a;border-radius:6px;padding:0 .3em;margin-left:.3em}
 .qb[aria-pressed="true"]{background:#f2b705;color:#1d2420;outline:3px solid #1f5fd1}
@@ -229,6 +238,7 @@ const TAG=(x,y,label,c)=>`<rect x="${x}" y="${y-26}" width="${label.length*24+20
 const DEFS=`<defs>${[R,B,G].map(c=>`<marker id="ah${c.slice(1)}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;
 
 /* ===== 試作：生物の① ===== */
+let CHK={};try{CHK=JSON.parse(localStorage.getItem('rika-check')||'{}')||{}}catch(e){}
 const UNITS={
  'bio-1':{
   pages:[
@@ -556,7 +566,7 @@ function renderTheme(tid){
     const head=it.id!==lastU?`<li class="tu"><b>${s.name}の ${CIRC[it.n-1]}</b><small>${(UNIT_LABELS[it.id]||'').replace('/','・')}</small></li>`:'';
     lastU=it.id;
     return head+`<li class="ti">
-      <div class="trow"><span class="tq">${it.pg.label}　${it.q[0]}${it.q[6]?' <span class="hard">ムズ</span>':''}</span>
+      <div class="trow">${ckHTML(it.id+'@'+it.pi+'@'+it.qi,it.q[0],'',' inl')}<span class="tq">${it.pg.label}　${it.q[0]}${it.q[6]?' <span class="hard">ムズ</span>':''}</span>
         <a class="tgo" href="#${it.id}@${it.pi}@${it.qi}">ページ全体で見る ▶</a>
         <button class="tans" data-i="${i}" aria-expanded="false">答えと解説</button></div>
       ${cropHTML(it,SEEN)}
@@ -565,8 +575,11 @@ function renderTheme(tid){
   document.getElementById('back').onclick=()=>{location.hash='themes'};
   app.querySelectorAll('.tans').forEach(b=>b.onclick=()=>{const el=document.getElementById('tb'+b.dataset.i),o=el.hidden;el.hidden=!o;b.setAttribute('aria-expanded',String(o));b.textContent=o?'とじる':'答えと解説'});
   app.querySelectorAll('.tgo').forEach(a=>a.onclick=()=>{route.from='theme-'+tid});
+  bindCk();
 }
 
+function ckHTML(k,lab,style,cls){return `<button class="ck${cls||''}" data-ck="${k}" data-v="${CHK[k]||0}" aria-label="${lab} 解きなおしチェック（おすたびに ✓→〇→なし）" style="${style||''}"><svg class="ok" viewBox="0 0 10 10"><path d="M1 5.2L4 8.6L9.6 0.6" fill="none" stroke="#e0261b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="mr" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.2" fill="none" stroke="#1f5fd1" stroke-width="1.6"/></svg></button>`}
+function bindCk(){app.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{const k=b.dataset.ck,v=((CHK[k]||0)+1)%3;if(v)CHK[k]=v;else delete CHK[k];b.dataset.v=v;try{localStorage.setItem('rika-check',JSON.stringify(CHK))}catch(e){}})}
 let state={page:0,kaisetsu:false};
 
 function renderTop(){
@@ -607,6 +620,7 @@ function unit(id){
     <img src="${p.img}" alt="${s.name}の${CIRC[n-1]} ${p.label}" width="1236" height="1749">
     ${hasK?`<svg viewBox="0 0 1236 1749" aria-hidden="true">${DEFS}${state.kaisetsu?p.svg.join(''):''}${(p.skip||[]).join('')}</svg>`:''}
     ${state.kaisetsu?(p.qs||[]).map((q,i)=>`<button class="qb${q[5]?' skip':''}" data-q="${i}" aria-pressed="false" style="left:${q[1]/12.36}%;top:${q[2]/17.49}%">${q[5]?'✕ ':''}${q[0]}${q[6]?'<span class="hard">ムズ</span>':''}</button>`).join(''):''}
+  ${(!state.kaisetsu&&p.qs)?(()=>{let py=-999;return p.qs.map((q,i)=>{const y=Math.max(q[2],py+64);py=y;return `${ckHTML(id+'@'+state.page+'@'+i,q[0],'top:'+(y/17.49)+'%')}`}).join('')})():''}
   ${(!state.kaisetsu&&state.mark!=null&&state.markPage===state.page&&p.qs&&p.qs[state.mark])?`<div class="qmark" id="qmark" style="top:${p.qs[state.mark][2]/17.49}%">ここ ▶ ${p.qs[state.mark][0]}</div>`:''}
   </div>
   ${state.kaisetsu?`<aside class="panel empty" id="panel" aria-live="polite"></aside>`:''}
@@ -627,6 +641,7 @@ function unit(id){
     btns.forEach((b,i)=>b.onclick=()=>{cur=(cur===i)?-1:i;show(cur);});
     show(-1);
   }
+  bindCk();
   const kb=document.getElementById('kbtn'); if(kb) kb.onclick=()=>{state.kaisetsu=!state.kaisetsu;unit(id)};
 }
 
